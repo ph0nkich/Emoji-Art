@@ -12,7 +12,6 @@ struct EmojiArtDocumentView: View {
 
     @ObservedObject var document: EmojiArtDocument
     
-    
     private let emojis = "👻🍎😃🤪☹️🤯🐶🐭🦁🐵🦆🐝🐢🐄🐖🌲🌴🌵🍄🌞🌎🔥🌈🌧️🌨️☁️⛄️⛳️🚗🚙🚓🚲🛺🏍️🚘✈️🛩️🚀🚁🏰🏠❤️💤⛵️"
     
     private let paletteEmojiSize: CGFloat = 40
@@ -30,9 +29,12 @@ struct EmojiArtDocumentView: View {
         GeometryReader { geometry in
             ZStack {
                 Color.white
-                documentContetnts(in: geometry)
-                    .scaleEffect(zoom * gestureZoom)
+                documentContents(in: geometry)
+                    .scaleEffect(zoom * (selectedEmojis.isEmpty ? gestureZoom : 1))
                     .offset(pan + gesturePan)
+                    .onTapGesture {
+                        selectedEmojis.removeAll()
+                    }
             }
             .gesture(panGesture.simultaneously(with: zoomGesture))
             .dropDestination(for: Sturldata.self) { sturldatas, location in
@@ -43,38 +45,100 @@ struct EmojiArtDocumentView: View {
     
     @State private var zoom: CGFloat = 0.5
     @State private var pan: CGOffset = .zero
+    @State private var selectedEmojis = Set<Emoji.ID>()
+    
     
     @GestureState private var gestureZoom: CGFloat = 1
     @GestureState private var gesturePan: CGOffset = .zero
+    @GestureState private var gestureEmoji: CGOffset = .zero
+    @GestureState private var gestureEmojiZoom: CGFloat = 1
     
     private var zoomGesture: some Gesture {
         MagnificationGesture()
             .updating($gestureZoom) { inMotionPinchScale, gestureZoom, _ in
-                gestureZoom = inMotionPinchScale
+                if selectedEmojis.isEmpty {
+                    gestureZoom = inMotionPinchScale
+                }
+            }
+            .updating($gestureEmojiZoom) { inMotionPinchScale, gestureEmojiZoom, _ in
+                if !selectedEmojis.isEmpty {
+                    gestureEmojiZoom = inMotionPinchScale
+                }
             }
             .onEnded { endingPinchScale in
-                zoom *= endingPinchScale
+                if selectedEmojis.isEmpty {
+                    zoom *= endingPinchScale
+                } else {
+                    for id in selectedEmojis {
+                        if let emoji = document.emojis.first(where: { id == $0.id }) {
+                            document.scaleEmoji(emoji, by: endingPinchScale)
+                        }
+                    }
+                }
             }
     }
     
     private var panGesture: some Gesture {
         DragGesture()
             .updating($gesturePan) { value, gesturePan, _ in
-                gesturePan = value.translation
+                if selectedEmojis.isEmpty {
+                    gesturePan = value.translation
+                }
             }
             .onEnded { value in
-                pan += value.translation
+                if selectedEmojis.isEmpty {
+                    pan += value.translation
+                }
             }
     }
     
+    private var emojiDragGesture: some Gesture {
+        DragGesture()
+            .updating($gestureEmoji) { value, gestureEmoji, _ in
+                gestureEmoji = value.translation
+            }
+            .onEnded { value in
+                for id in selectedEmojis {
+                    if let emoji = document.emojis.first(where: { $0.id == id}) {
+                        document.moveEmoji(emoji, by: value.translation)
+                    }
+                }
+            }
+    }
+    
+    private func toggleSelection(for emoji: Emoji) {
+        if selectedEmojis.contains(emoji.id) {
+            selectedEmojis.remove(emoji.id)
+        } else {
+            selectedEmojis.insert(emoji.id)
+        }
+    }
+    
     @ViewBuilder
-    private func documentContetnts(in geometry: GeometryProxy) -> some View {
+    private func documentContents(in geometry: GeometryProxy) -> some View {
         AsyncImage(url: document.background)
             .position(Emoji.Position.zero.in(geometry))
         ForEach(document.emojis) { emoji in
             Text(emoji.string)
                 .font(emoji.font)
+                .overlay {
+                    if selectedEmojis.contains(emoji.id) {
+                        ZStack(alignment: .topTrailing){
+                            Circle().strokeBorder(Color.blue, lineWidth: 2)
+                            Image(systemName: "minus.circle.fill")
+                                .onTapGesture {
+                                    document.deleteEmoji(emoji)
+                                }
+                                .foregroundStyle(Color.red)                        }
+                    }
+                }
+                .onTapGesture {
+                    toggleSelection(for: emoji)
+                }
+                .offset(selectedEmojis.contains(emoji.id) ? gestureEmoji : .zero)
                 .position(emoji.position.in(geometry))
+                .gesture(emojiDragGesture)
+                .scaleEffect(selectedEmojis.contains(emoji.id) ? gestureEmojiZoom : 1)
         }
     }
     

@@ -35,6 +35,18 @@ class EmojiArtDocument: ObservableObject {
     func addEmoji(_ emoji: String, at position: Emoji.Position, size: CGFloat) {
         emojiArt.addEmoji(emoji, at: position, size: Int(size))
     }
+    
+    func moveEmoji(_ emoji: Emoji, by offset: CGOffset) {
+        emojiArt.moveEmoji(emoji, by: offset)
+    }
+    
+    func scaleEmoji(_ emoji: Emoji, by scale: CGFloat) {
+        emojiArt.scaleEmoji(emoji, by: scale)
+    }
+    
+    func deleteEmoji(_ emoji: Emoji) {
+        emojiArt.deleteEmoji(emoji)
+    }
 }
 
 extension EmojiArt.Emoji {

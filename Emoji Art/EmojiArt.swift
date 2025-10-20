@@ -23,6 +23,25 @@ struct EmojiArt {
         ))
     }
     
+    mutating func moveEmoji(_ emoji: Emoji, by offset: CGOffset) {
+        if let index = emojis.firstIndex(where: { $0.id == emoji.id }) {
+            emojis[index].position.x += Int(offset.width)
+            emojis[index].position.y -= Int(offset.height)
+        }
+    }
+    
+    mutating func scaleEmoji(_ emoji: Emoji, by scale: CGFloat) {
+        if let index = emojis.firstIndex(where: { $0.id == emoji.id }) {
+            let emojiSize = CGFloat(emojis[index].size)
+            let finalSize = Int(emojiSize * scale)
+            emojis[index].size = finalSize
+        }
+    }
+    
+    mutating func deleteEmoji(_ emoji: Emoji) {
+        emojis.removeAll(where: { $0.id == emoji.id })
+    }
+    
     struct Emoji: Identifiable {
         let string: String
         var position: Position
